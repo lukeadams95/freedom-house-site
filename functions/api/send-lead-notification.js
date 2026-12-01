@@ -1,6 +1,7 @@
+// Cloudflare Pages Function: POST /api/send-lead-notification
 // Emails a lead notification via Resend when the contact form is submitted.
-// Public endpoint (verify_jwt = false in supabase/config.toml).
-// Requires the RESEND_API_KEY secret (set in Lovable Cloud).
+// Public endpoint (no login). Requires the RESEND_API_KEY secret, set in the
+// Cloudflare dashboard: Pages project > Settings > Variables and Secrets.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,14 +13,14 @@ const corsHeaders = {
 const FROM = "Freedom House <leads@newleadrelay.com>";
 const TO = ["freedomhouseliberty@gmail.com"];
 
-function json(body: unknown, status = 200) {
+function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
 
-function esc(value: unknown): string {
+function esc(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -28,20 +29,20 @@ function esc(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-function str(value: unknown): string {
+function str(value) {
   if (value === null || value === undefined) return "";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value).trim();
 }
 
-function label(key: string): string {
+function label(key) {
   return key
     .replace(/[_-]+/g, " ")
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function buildHtml(fields: Record<string, string>): string {
+function buildHtml(fields) {
   const name = fields.name || "Unknown";
   const email = fields.email;
   const phone = fields.phone;
@@ -82,24 +83,21 @@ function buildHtml(fields: Record<string, string>): string {
   </div></body></html>`;
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-  if (req.method !== "POST") {
-    return json({ success: false, error: "Method not allowed" }, 405);
-  }
+export function onRequestOptions() {
+  return new Response(null, { headers: corsHeaders });
+}
 
+export async function onRequestPost({ request, env }) {
   try {
-    const apiKey = Deno.env.get("RESEND_API_KEY");
+    const apiKey = env.RESEND_API_KEY;
     if (!apiKey) {
       console.error("RESEND_API_KEY is not set");
       return json({ success: false, error: "Email service not configured" }, 500);
     }
 
-    let body: Record<string, unknown>;
+    let body;
     try {
-      body = await req.json();
+      body = await request.json();
     } catch {
       return json({ success: false, error: "Invalid JSON body" }, 400);
     }
@@ -107,7 +105,7 @@ Deno.serve(async (req) => {
       return json({ success: false, error: "Expected a JSON object" }, 400);
     }
 
-    const fields: Record<string, string> = {
+    const fields = {
       name: str(body.name),
       email: str(body.email),
       phone: str(body.phone),
@@ -117,14 +115,13 @@ Deno.serve(async (req) => {
       if (!(k in fields)) fields[k] = str(v);
     }
 
-    const validEmail = /^\S+@\S+\.\S+$/.test(fields.email);
-    const payload: Record<string, unknown> = {
+    const payload = {
       from: FROM,
       to: TO,
       subject: `New Lead - ${fields.name || "Unknown"}`.replace(/[\r\n]+/g, " "),
       html: buildHtml(fields),
     };
-    if (validEmail) payload.reply_to = fields.email;
+    if (/^\S+@\S+\.\S+$/.test(fields.email)) payload.reply_to = fields.email;
 
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -137,12 +134,16 @@ Deno.serve(async (req) => {
     const result = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      console.error("Resend error", res.status, result);
+      console.error("Resend error", res.status, JSON.stringify(result));
       return json({ success: false, error: "Failed to send email" }, 502);
     }
-    return json({ success: true, id: (result as { id?: string }).id ?? null });
+    return json({ success: true, id: result.id ?? null });
   } catch (err) {
     console.error("send-lead-notification failed", err);
     return json({ success: false, error: "Unexpected error" }, 500);
   }
-});
+}
+
+export function onRequest() {
+  return json({ success: false, error: "Method not allowed" }, 405);
+}

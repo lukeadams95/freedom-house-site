@@ -44,9 +44,12 @@ Also replace the Givebutter embed placeholder on the Donate page with the real w
 The newsletter signups validate and confirm in the browser but are **not yet connected**.
 Hook them to an email-list provider (see the `TODO` in `src/assets/js/site.js`).
 
-The contact form emails each submission to freedomhouseliberty@gmail.com through the
-`send-lead-notification` edge function (`supabase/functions/`, sent with Resend using the
-`RESEND_API_KEY` secret; `verify_jwt = false` in `supabase/config.toml`). After the function is
-deployed, set `LEAD_NOTIFY_URL` in `src/build.py` to its URL and rebuild. To also send to a
-webhook, add `data-webhook-url` to the form. Both requests go out in parallel, and a failure
-is only logged in the browser console.
+The contact form emails each submission to freedomhouseliberty@gmail.com through a
+Cloudflare Pages Function, `functions/api/send-lead-notification.js` (served at
+`/api/send-lead-notification`, sent with Resend). It needs the `RESEND_API_KEY` secret set in
+the Cloudflare dashboard (Pages project → Settings → Variables and Secrets), and the `functions/`
+folder must sit in the Pages project's root directory (the repo root). The form URL is
+`LEAD_NOTIFY_URL` in `src/build.py`. To also send to a webhook, add `data-webhook-url` to the
+form. Both requests go out in parallel, and a failure is only logged in the browser console.
+The function does not run under `python3 -m http.server`, so the email call fails quietly in
+local previews.

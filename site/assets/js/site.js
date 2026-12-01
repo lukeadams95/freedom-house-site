@@ -92,8 +92,8 @@
      Every delivery target runs in parallel and independently; a failure is
      logged only and never blocks the visitor or shows an error.
      - Webhook: set data-webhook-url on the form (none configured yet).
-     - Email: data-notify-url points at the send-lead-notification edge function
-       (LEAD_NOTIFY_URL in src/build.py). */
+     - Email: data-notify-url points at the send-lead-notification Cloudflare
+       Pages Function (LEAD_NOTIFY_URL in src/build.py). */
   function contactData() {
     function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
     return {
