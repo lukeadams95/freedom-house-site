@@ -27,6 +27,10 @@ CONFIG = {
     "PHONE": "(816) 781-6357",
     "PHONE_TEL": "+18167816357",
     "HOURS_SHORT": "Thu &amp; Sat 9 AM – 12 PM",
+    # Contact form email notification: URL of the send-lead-notification edge
+    # function, e.g. "https://<project-ref>.supabase.co/functions/v1/send-lead-notification".
+    # Leave empty to skip the email call.
+    "LEAD_NOTIFY_URL": "",
 }
 
 SITE_URL = ""  # e.g. "https://freedomhouseliberty.org" — enables canonical URLs

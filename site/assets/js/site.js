@@ -88,8 +88,44 @@
     });
   });
 
-  /* ---------- Contact form validation ----------
-     TODO: connect to a form handler (Formspree, Netlify Forms, etc.). */
+  /* ---------- Contact form: lead notifications ----------
+     Every delivery target runs in parallel and independently; a failure is
+     logged only and never blocks the visitor or shows an error.
+     - Webhook: set data-webhook-url on the form (none configured yet).
+     - Email: data-notify-url points at the send-lead-notification edge function
+       (LEAD_NOTIFY_URL in src/build.py). */
+  function contactData() {
+    function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+    return {
+      name: val('ct-name'),
+      email: val('ct-email'),
+      phone: val('ct-phone'),
+      message: val('ct-msg'),
+      topic: val('ct-topic'),
+      page: location.href,
+      submitted_at: new Date().toISOString()
+    };
+  }
+  function postJSON(url, data, label) {
+    if (!url || !window.fetch) return;
+    try {
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        keepalive: true
+      }).then(function (res) {
+        if (!res.ok) console.error(label + ' failed: HTTP ' + res.status);
+      }).catch(function (err) { console.error(label + ' failed:', err); });
+    } catch (err) { console.error(label + ' failed:', err); }
+  }
+  function notifyLead(form) {
+    var data = contactData();
+    postJSON(form.getAttribute('data-webhook-url'), data, 'Lead webhook');
+    postJSON(form.getAttribute('data-notify-url'), data, 'Lead email notification');
+  }
+
+  /* ---------- Contact form validation ---------- */
   var contact = document.querySelector('form[data-contact]');
   if (contact) {
     var rules = [
@@ -126,6 +162,7 @@
       });
       var ok = contact.querySelector('.fh-ok');
       if (firstBad) { if (ok) ok.remove(); firstBad.focus(); return; }
+      notifyLead(contact);
       if (!ok) {
         ok = document.createElement('p');
         ok.className = 'fh-ok'; ok.setAttribute('role', 'status');
