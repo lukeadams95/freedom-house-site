@@ -65,6 +65,18 @@
     });
   });
 
+  /* ---------- Events: show only when there is an upcoming event ----------
+     Add data-event-date="YYYY-MM-DD" to an event card to make the section appear
+     until that date has passed. */
+  document.querySelectorAll('section[data-events]').forEach(function (sec) {
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var upcoming = Array.prototype.some.call(sec.querySelectorAll('[data-event-date]'), function (el) {
+      var d = new Date(el.getAttribute('data-event-date') + 'T23:59:59');
+      return !isNaN(d) && d >= today;
+    });
+    if (upcoming) sec.hidden = false;
+  });
+
   /* ---------- Newsletter signups ----------
      TODO: connect to the client's email list provider (Mailchimp, Givebutter, etc.).
      Until then the form only confirms in the browser. */
